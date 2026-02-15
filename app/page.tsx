@@ -8,11 +8,25 @@ export default function Home() {
   const [index, setIndex] = useState<number>(0);
   const [isReady, setIsReady] = useState<boolean>(false);
 
+  // LOGICA PARA EL BOTON ESCAPISTA
   const [escapeCount, setEscapeCount] = useState<number>(0);
-  const [btnPosition, setBtnPosition] = useState<React.CSSProperties>({});
+  const [btnPosition, setBtnPosition] = useState<React.CSSProperties>({}); 
 
+  // Referencias de audio
   const bgmRef = useRef<HTMLAudioElement | null>(null);
   const currentSfxRef = useRef<HTMLAudioElement | null>(null);
+
+  // --- PRECARGA DE AUDIOS ---
+  // Guardamos los audios en memoria para que no haya lag al reproducirlos
+  const audioCache = useRef<Record<number, HTMLAudioElement>>({});
+
+  const sfxByIndex: Record<number, string> = {
+    3: "/assets/Cat laughing meme.mp3",
+    4: "/assets/Amongus impostor sound effect  tiktok version slow.mp3",
+    5: "/assets/AMONGUS Meme sound effect.mp3",
+    6: "/assets/Dramatic boom - Sound Effect.mp3",
+    7: "/assets/phone.mp3"
+  };
 
   const handleOnHover = () => {
     const randomIndex = Math.floor(Math.random() * emojis.length);
@@ -23,14 +37,12 @@ export default function Home() {
     if (escapeCount < 2) {
       const randomTop = Math.floor(Math.random() * 70) + 10; 
       const randomLeft = Math.floor(Math.random() * 70) + 10;
-
       setBtnPosition({
         position: "absolute",
         top: `${randomTop}%`,
         left: `${randomLeft}%`,
         transition: "all 0.2s ease-in-out"
       });
-
       setEscapeCount(prev => prev + 1);
     }
   };
@@ -41,49 +53,55 @@ export default function Home() {
     return "Ya, ahora sí dale 🙄";
   };
 
-  const sfxByIndex: Record<number, string> = {
-    3: "/assets/Cat laughing meme.mp3",
-    4: "/assets/Amongus impostor sound effect  tiktok version slow.mp3",
-    5: "/assets/AMONGUS Meme sound effect.mp3",
-    6: "/assets/Dramatic boom - Sound Effect.mp3",
-    7: "/assets/phone.mp3"
-  };
-
+  // 1. Inicializar BGM y PRECARGAR SFX
   useEffect(() => {
+    // BGM
     const audio = new Audio("/assets/backgroundmusic.mp3");
     audio.loop = true;
     audio.volume = 0.3;
     bgmRef.current = audio;
 
+    // PRECARGAR EFECTOS DE SONIDO (Iteramos el objeto sfxByIndex)
+    Object.keys(sfxByIndex).forEach((key) => {
+      const idx = Number(key);
+      const sfx = new Audio(sfxByIndex[idx]);
+      sfx.preload = "auto"; // Forzamos carga
+      audioCache.current[idx] = sfx;
+    });
+
     return () => {
       audio.pause();
       bgmRef.current = null;
     };
-  }, []);
+  }, []); // Se ejecuta solo una vez al cargar la página
 
+  // 2. Control de Audio al cambiar índice
   useEffect(() => {
     if (!isReady) return;
 
+    // Detener audio anterior
     if (currentSfxRef.current) {
       currentSfxRef.current.pause();
       currentSfxRef.current.currentTime = 0;
-      currentSfxRef.current = null;
     }
 
-    const sfxUrl = sfxByIndex[index];
+    // Buscar si hay audio precargado
+    const cachedAudio = audioCache.current[index];
 
-    if (sfxUrl) {
+    if (cachedAudio) {
       bgmRef.current?.pause();
+      
+      cachedAudio.volume = 1.0;
+      cachedAudio.currentTime = 0;
+      currentSfxRef.current = cachedAudio;
+      
+      cachedAudio.play().catch(err => console.log("Error SFX:", err));
 
-      const sfx = new Audio(sfxUrl);
-      sfx.volume = 1.0;
-      currentSfxRef.current = sfx; 
-      sfx.play().catch(err => console.log("Error SFX:", err));
-      sfx.onended = () => {
+      cachedAudio.onended = () => {
          bgmRef.current?.play().catch(() => {});
       }
-
     } else {
+      // Si no hay efecto, asegurar que suene el fondo
       bgmRef.current?.play().catch(err => console.log("Error BGM resume:", err));
     }
     
@@ -94,6 +112,18 @@ export default function Home() {
   return (
     <div className="flex justify-center items-center h-screen w-screen relative"> 
       
+      {/* --- ZONA DE PRECARGA DE IMÁGENES (INVISIBLE) --- */}
+      {/* Esto fuerza al navegador a descargar los GIFs mientras el usuario juega con el botón */}
+      <div style={{ display: "none", width: 0, height: 0, overflow: "hidden" }}>
+        {emojis.map((item, i) => {
+          if (item.startsWith("/")) {
+            // "eager" le dice al navegador: CARGA ESTO YA, aunque no se vea.
+            return <img key={i} src={item} alt="preload" loading="eager" />;
+          }
+          return null;
+        })}
+      </div>
+
       {isReady ? <Typography
         component="div"
         sx={{
@@ -130,8 +160,8 @@ export default function Home() {
           <Button 
             variant="contained" 
             onClick={handleStart}
-            onMouseEnter={handleButtonHover}
-            style={btnPosition}
+            onMouseEnter={handleButtonHover} 
+            style={btnPosition} 
           >
             {getButtonText()}
           </Button>
