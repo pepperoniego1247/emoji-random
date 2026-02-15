@@ -17,7 +17,6 @@ export default function Home() {
   const currentSfxRef = useRef<HTMLAudioElement | null>(null);
 
   // --- PRECARGA DE AUDIOS ---
-  // Guardamos los audios en memoria para que no haya lag al reproducirlos
   const audioCache = useRef<Record<number, HTMLAudioElement>>({});
 
   const sfxByIndex: Record<number, string> = {
@@ -55,17 +54,15 @@ export default function Home() {
 
   // 1. Inicializar BGM y PRECARGAR SFX
   useEffect(() => {
-    // BGM
     const audio = new Audio("/assets/backgroundmusic.mp3");
     audio.loop = true;
     audio.volume = 0.3;
     bgmRef.current = audio;
 
-    // PRECARGAR EFECTOS DE SONIDO (Iteramos el objeto sfxByIndex)
     Object.keys(sfxByIndex).forEach((key) => {
       const idx = Number(key);
       const sfx = new Audio(sfxByIndex[idx]);
-      sfx.preload = "auto"; // Forzamos carga
+      sfx.preload = "auto"; 
       audioCache.current[idx] = sfx;
     });
 
@@ -73,19 +70,17 @@ export default function Home() {
       audio.pause();
       bgmRef.current = null;
     };
-  }, []); // Se ejecuta solo una vez al cargar la página
+  }, []); 
 
   // 2. Control de Audio al cambiar índice
   useEffect(() => {
     if (!isReady) return;
 
-    // Detener audio anterior
     if (currentSfxRef.current) {
       currentSfxRef.current.pause();
       currentSfxRef.current.currentTime = 0;
     }
 
-    // Buscar si hay audio precargado
     const cachedAudio = audioCache.current[index];
 
     if (cachedAudio) {
@@ -101,7 +96,6 @@ export default function Home() {
          bgmRef.current?.play().catch(() => {});
       }
     } else {
-      // Si no hay efecto, asegurar que suene el fondo
       bgmRef.current?.play().catch(err => console.log("Error BGM resume:", err));
     }
     
@@ -110,62 +104,79 @@ export default function Home() {
   const handleStart = () => setIsReady(true);
 
   return (
-    <div className="flex justify-center items-center h-screen w-screen relative"> 
+    <div className="flex justify-center items-center h-screen w-screen relative bg-gray-50"> 
       
-      {/* --- ZONA DE PRECARGA DE IMÁGENES (INVISIBLE) --- */}
-      {/* Esto fuerza al navegador a descargar los GIFs mientras el usuario juega con el botón */}
+      {/* --- ZONA DE PRECARGA --- */}
       <div style={{ display: "none", width: 0, height: 0, overflow: "hidden" }}>
         {emojis.map((item, i) => {
           if (item.startsWith("/")) {
-            // "eager" le dice al navegador: CARGA ESTO YA, aunque no se vea.
             return <img key={i} src={item} alt="preload" loading="eager" />;
           }
           return null;
         })}
       </div>
 
-      {isReady ? <Typography
-        component="div"
-        sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          width: "fit-content",
-          fontSize: "200px",
-          cursor: "pointer",
-          transition: "all 0.3s ease-in-out",
-          rotate: "180deg",
-          transform: "scale(1)",
-          backgroundColor: "gray.200",
-          filter: `drop-shadow(2px 0px 0px white) drop-shadow(-2px 0px 0px white) drop-shadow(0px 2px 0px white) drop-shadow(0px -2px 0px white)`,
-          "&:hover": {
-            transform: "scale(1.5)",
-            rotate: "0deg",
-            filter: `drop-shadow(3px 0px 0px white) drop-shadow(-3px 0px 0px white) drop-shadow(0px 3px 0px white) drop-shadow(0px -3px 0px white)`,
-          },
-        }}
-        onMouseEnter={handleOnHover}
-      >
-        {emojis[index].startsWith("/") ? (
-          <img
-            src={emojis[index]}
-            alt="emoji"
-            style={{ width: "300px", height: "300px", objectFit: "contain" }}
-          />
-        ) : (
-          emojis[index]
-        )}
-      </Typography>
-        : (
-          <Button 
-            variant="contained" 
-            onClick={handleStart}
-            onMouseEnter={handleButtonHover} 
-            style={btnPosition} 
+      {isReady ? (
+        // CONTENEDOR FLEX-COL PARA PONER TEXTO ARRIBA Y EMOJI ABAJO
+        <div className="flex flex-col items-center gap-12">
+          
+          {/* TEXTO SARCÁSTICO */}
+          <div className="text-center space-y-5 pb-10 animate-bounce">
+            <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#333' }}>
+              A ver si muy gay... 😏
+            </Typography>
+            <Typography variant="body1" sx={{ color: '#666' }}>
+              Entra y sal rápido con el mouse sobre el emoji hasta encontrar los <b>4 GIFs secretos 🤫</b> GAAAAAAA.
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#999', fontStyle: 'italic' }}>
+              (Vamos, finge que estás trabajando)
+            </Typography>
+          </div>
+
+          {/* EMOJI INTERACTIVO */}
+          <Typography
+            component="div"
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              width: "fit-content",
+              fontSize: "200px",
+              cursor: "pointer",
+              transition: "all 0.3s ease-in-out",
+              rotate: "180deg",
+              transform: "scale(1)",
+              backgroundColor: "gray.200",
+              filter: `drop-shadow(2px 0px 0px white) drop-shadow(-2px 0px 0px white) drop-shadow(0px 2px 0px white) drop-shadow(0px -2px 0px white)`,
+              "&:hover": {
+                transform: "scale(1.5)",
+                rotate: "0deg",
+                filter: `drop-shadow(3px 0px 0px orange) drop-shadow(-3px 0px 0px orange) drop-shadow(0px 3px 0px orange) drop-shadow(0px -3px 0px orange)`,
+              },
+            }}
+            onMouseEnter={handleOnHover}
           >
-            {getButtonText()}
-          </Button>
-        )}
+            {emojis[index].startsWith("/") ? (
+              <img
+                src={emojis[index]}
+                alt="emoji"
+                style={{ width: "300px", height: "300px", objectFit: "contain" }}
+              />
+            ) : (
+              emojis[index]
+            )}
+          </Typography>
+        </div>
+      ) : (
+        <Button 
+          variant="contained" 
+          onClick={handleStart}
+          onMouseEnter={handleButtonHover} 
+          style={btnPosition} 
+        >
+          {getButtonText()}
+        </Button>
+      )}
     </div>
   );
 }
